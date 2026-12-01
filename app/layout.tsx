@@ -46,6 +46,11 @@ export default function RootLayout({
       <body>
         {children}
         <BackToTop />
+        <script
+          src="https://www.magpieanswers.com/widget.js"
+          data-magpie-key="pk_live_03170573d03040b1105d59e6926920b8b93d"
+          async
+        />
       </body>
     </html>
   )
