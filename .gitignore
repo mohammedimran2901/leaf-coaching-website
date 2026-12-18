@@ -12,3 +12,8 @@ node_modules
 .data/
 public/uploads/tea-stories/
 public/uploads/library/
+
+# Vercel project link and local secret files
+.vercel
+.secrets/
+.vercel
