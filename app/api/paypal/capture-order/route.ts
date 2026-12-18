@@ -109,18 +109,18 @@ export async function POST(request: Request) {
     // cheaper purchase.
     const customId = purchaseUnit?.custom_id || ''
     const [referencePart, basketPart] = customId.split('|')
-    const orderLines = decodeBasket(basketPart)
+    const orderLines = await decodeBasket(basketPart)
     const reference = referencePart || orderID
 
     const amount = capture.amount?.value ?? '0.00'
     const currency = capture.amount?.currency_code ?? 'GBP'
 
-    let checkout: ReturnType<typeof validateCheckout> | null = null
+    let checkout: Awaited<ReturnType<typeof validateCheckout>> | null = null
     let summary = ''
     let customer: unknown = null
 
     try {
-      checkout = validateCheckout({
+      checkout = await validateCheckout({
         items: orderLines
           ? orderLines.map(({ product, quantity }) => ({
               id: product.id,

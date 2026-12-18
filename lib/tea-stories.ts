@@ -4,11 +4,19 @@ import { promises as fs } from 'fs'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import { del, list, put } from '@vercel/blob'
+import { saveRevision } from './content-store'
 import {
   excerptFromBody,
   slugifyTeaStory,
   todayAsDateInput,
 } from './tea-story-utils'
+
+/** Minimal shape needed to store a cover image. A File satisfies this. */
+export interface ImageUpload {
+  type: string
+  size: number
+  arrayBuffer(): Promise<ArrayBuffer>
+}
 
 export interface TeaStory {
   id: string
@@ -262,16 +270,19 @@ export async function saveTeaStory(story: TeaStory): Promise<TeaStory> {
 
 export async function createTeaStory(
   input: TeaStoryInput,
-  image: File,
+  image?: ImageUpload | null,
 ): Promise<TeaStory> {
   ensureStorageWritable()
 
   const stories = await getAllTeaStories()
   const validated = validateTeaStoryInput(input)
+  if (validated.published && !image) {
+    throw new TeaStoryError('Add a cover image before publishing a story.', 400)
+  }
   const id = randomUUID()
   const slug = uniqueTeaStorySlug(validated.slug, stories)
   const now = new Date().toISOString()
-  const imageUrl = await saveTeaStoryImage(image, id)
+  const imageUrl = image ? await saveTeaStoryImage(image, id) : ''
 
   const story: TeaStory = {
     id,
@@ -287,7 +298,9 @@ export async function createTeaStory(
   }
 
   try {
-    return await saveTeaStory(story)
+    const saved = await saveTeaStory(story)
+    await saveRevision('tea-stories', saved.id, saved)
+    return saved
   } catch (error) {
     await deleteTeaStoryImage(imageUrl)
     throw error
@@ -297,7 +310,7 @@ export async function createTeaStory(
 export async function updateTeaStory(
   existing: TeaStory,
   input: TeaStoryInput,
-  image?: File | null,
+  image?: ImageUpload | null,
 ): Promise<TeaStory> {
   ensureStorageWritable()
 
@@ -308,6 +321,10 @@ export async function updateTeaStory(
 
   if (image) {
     imageUrl = await saveTeaStoryImage(image, existing.id)
+  }
+
+  if (validated.published && !imageUrl) {
+    throw new TeaStoryError('Add a cover image before publishing a story.', 400)
   }
 
   const updated: TeaStory = {
@@ -324,6 +341,7 @@ export async function updateTeaStory(
 
   try {
     const saved = await saveTeaStory(updated)
+    await saveRevision('tea-stories', saved.id, saved)
     if (image && existing.imageUrl !== imageUrl) {
       await deleteTeaStoryImage(existing.imageUrl)
     }
@@ -349,7 +367,7 @@ export async function deleteTeaStory(story: TeaStory): Promise<void> {
 
 
 
-export async function saveTeaStoryImage(file: File, storyId: string): Promise<string> {
+export async function saveTeaStoryImage(file: ImageUpload, storyId: string): Promise<string> {
   ensureStorageWritable()
 
   const extension = IMAGE_TYPES[file.type]

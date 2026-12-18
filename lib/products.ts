@@ -7,21 +7,23 @@
 
 export type ProductCategory = 'coaching' | 'community' | 'books'
 
-export type ProductId =
-  | 'single-session'
-  | 'three-session-bundle'
-  | 'six-session-bundle'
-  | 'workshop-place'
-  | 'dinner-club-month'
-  | 'be-melting-snow'
-  | 'beyond-the-role'
-  | 'how-to-make-peace-with-your-parents'
+/**
+ * Static product ids plus ids of library resources managed at /admin/library.
+ */
+export type ProductId = string
 
 export interface DigitalDownload {
-  /** Path relative to the project root. Never place paid files in /public. */
+  /**
+   * Path relative to the project root for repository files (private/downloads),
+   * or the Vercel Blob pathname when `storage` is 'blob'.
+   */
   file: string
   /** Filename shown to the customer when they save the PDF. */
   filename: string
+  /** Where the file lives. Defaults to the repository (repo path). */
+  storage?: 'repo' | 'blob'
+  /** Access mode for blob-backed files. Defaults to 'private'. */
+  access?: 'public' | 'private'
 }
 
 export interface DigitalPreview {

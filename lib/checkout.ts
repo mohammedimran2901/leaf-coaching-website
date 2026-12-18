@@ -1,4 +1,5 @@
-import { PRODUCTS, getProduct, type Product } from './products'
+import { PRODUCTS, type Product } from './products'
+import { getCatalog } from './catalog'
 import type { PayPalCustomer, PayPalItem } from './paypal'
 
 export interface CheckoutLine {
@@ -20,10 +21,15 @@ function asString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-export function validateCheckout(body: unknown): ValidatedCheckout {
+export async function validateCheckout(
+  body: unknown,
+  catalogue?: Product[],
+): Promise<ValidatedCheckout> {
   if (!body || typeof body !== 'object') {
     throw new CheckoutError('We could not read that checkout request.')
   }
+
+  const products = catalogue ?? (await getCatalog())
 
   const raw = body as {
     items?: unknown
@@ -44,7 +50,7 @@ export function validateCheckout(body: unknown): ValidatedCheckout {
     }
 
     const item = entry as { id?: unknown; quantity?: unknown }
-    const product = getProduct(asString(item.id))
+    const product = products.find((entry) => entry.id === asString(item.id))
 
     if (!product) {
       throw new CheckoutError('One of the items in your order is no longer available.')
@@ -130,30 +136,37 @@ export function describeLines(lines: CheckoutLine[]): string {
  *
  * This travels with the PayPal order as `custom_id`, so a capture can be
  * matched back to exact catalogue lines without trusting the browser.
- * Format: `0:1,3:2` — catalogue index : quantity.
+ * Static products keep the legacy compact format `0:1,3:2` (catalogue index :
+ * quantity). Library resources use `<product id>:<quantity>`.
  */
 export function encodeBasket(lines: CheckoutLine[]): string {
   return lines
     .map(({ product, quantity }) => {
       const index = PRODUCTS.findIndex((entry) => entry.id === product.id)
-      return `${index}:${quantity}`
+      return `${index >= 0 ? String(index) : product.id}:${quantity}`
     })
     .join(',')
 }
 
-export function decodeBasket(
-  value: string | null | undefined
-): CheckoutLine[] | null {
+export async function decodeBasket(
+  value: string | null | undefined,
+  catalogue?: Product[],
+): Promise<CheckoutLine[] | null> {
   if (!value) return null
 
+  const products = catalogue ?? (await getCatalog())
   const lines: CheckoutLine[] = []
 
   for (const entry of value.split(',')) {
-    const match = /^(\d{1,2}):(\d{1,2})$/.exec(entry)
+    const match = /^([A-Za-z0-9_-]+):(\d{1,2})$/.exec(entry)
     if (!match) return null
 
-    const product = PRODUCTS[Number(match[1])]
+    const key = match[1]!
     const quantity = Number(match[2])
+
+    const product = /^\d+$/.test(key)
+      ? PRODUCTS[Number(key)]
+      : products.find((entry) => entry.id === key)
 
     if (!product || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
       return null

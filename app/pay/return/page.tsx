@@ -3,13 +3,16 @@ import Link from 'next/link'
 import Checkout from '../../components/Checkout'
 import Header from '../../components/Header'
 import Footer from '../../components/Footer'
+import { getCatalog } from '@/lib/catalog'
+
+export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'Confirming payment | Leaf Coaching',
   robots: { index: false, follow: false },
 }
 
-export default function PayReturnPage({
+export default async function PayReturnPage({
   searchParams,
 }: {
   searchParams: { token?: string | string[] }
@@ -17,6 +20,7 @@ export default function PayReturnPage({
   const token = Array.isArray(searchParams.token)
     ? searchParams.token[0]
     : searchParams.token
+  const catalogue = token ? await getCatalog() : []
 
   return (
     <main className="pt-32 md:pt-40">
@@ -26,6 +30,7 @@ export default function PayReturnPage({
           <Checkout
             initialProductId="single-session"
             returnedOrderId={token}
+            catalogue={catalogue}
           />
         ) : (
           <div className="mx-auto max-w-2xl rounded-[2rem] border hairline bg-white/80 p-8 text-center shadow-[0_30px_80px_-50px_rgba(20,50,35,0.5)] md:p-12">

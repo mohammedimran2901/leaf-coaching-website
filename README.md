@@ -248,3 +248,80 @@ so the build can pick them up.
 - The contact form posts to `app/api/contact/route.ts`.
 - Paid files belong in `private/downloads/`, never in `public/`. Free chapter
   previews are the exception and live in `public/downloads/`.
+
+## Content platform (Library, staff accounts, ChatGPT API)
+
+### Staff room (`/admin`)
+
+The protected staff area now has: **Tea Stories · Library · Collections · API
+tokens · Staff · Activity · Backups**.
+
+- **Named accounts & roles** (`/admin/users`, owner only): each person signs in
+  at `/admin/login` with their email + password. Roles:
+  - **owner** — everything, including tokens, staff and backups
+  - **publisher** — publish/unpublish, delete, create backups
+  - **editor** — write and save drafts only
+  The shared `ADMIN_PASSWORD` still works as a break-glass owner login.
+- **Library** (`/admin/library`): create booklets, workbooks, free downloads
+  and paid PDFs. Upload the PDF and an optional sample/preview PDF, set the
+  price, add a cover, choose collections, then preview or publish. Paid
+  resources are added to checkout automatically (`/pay?product=<id>`).
+- **Collections** (`/admin/collections`): editable group pages at
+  `/library/collections/<slug>`.
+- **Preview** links (`/preview/story/<id>` and `/preview/resource/<id>`, signed
+  and expiring after 72h) render drafts without indexing them.
+- **Soft delete**: deleting a resource hides it from the site; restore it from
+  the bottom of the Library list.
+
+### Public Library
+
+- `/library` — all published resources + collections
+- `/library/[slug]` — resource page (free download or PayPal buy button)
+- `/library/collections/[slug]` — collection page
+- `/api/library/download/[slug]` — free downloads (paid files are refused)
+- `/api/library/preview/[slug]` — free sample PDFs
+
+Free and paid files are stored privately (`.data/library/files` locally, a
+private Vercel Blob when available) and only streamed through server routes.
+Paid files still go through the existing signed `/api/download?token=...` link.
+
+### Content API for ChatGPT (`/api/v1`)
+
+Scoped bearer tokens are created in **Staff → API tokens** and used with
+`Authorization: Bearer <token>`. Scopes: `content:read`, `content:write`,
+`content:publish`. Content defaults to drafts; preview links are returned with
+each create/update.
+
+- OpenAPI schema: `/api/v1/openapi.json`
+- Stories: `GET/POST /api/v1/stories`, `GET/PATCH /api/v1/stories/{id}`,
+  `POST /api/v1/stories/{id}/publish`
+- Resources: `GET/POST /api/v1/resources`, `GET/PATCH /api/v1/resources/{id}`,
+  `POST /api/v1/resources/{id}/publish`
+- Collections: `GET/POST /api/v1/collections`, `GET/PATCH /api/v1/collections/{id}`
+
+Full reference: [docs/content-api.md](docs/content-api.md). ChatGPT setup
+(Custom GPT Action with step-by-step instructions): [docs/chatgpt-custom-gpt.md](docs/chatgpt-custom-gpt.md).
+
+### Backups, revisions and audit
+
+- **Staff → Backups** creates and restores dated snapshots of stories,
+  resources and collections.
+- `GET`/`POST /api/cron/backup` with `Authorization: Bearer $CRON_SECRET`
+  supports a scheduled daily backup.
+- Every save writes a hidden revision under `revisions/<type>/<id>/` in the
+  content store.
+- **Staff → Activity** records every admin/API change with who made it.
+- Code rollback remains GitHub + Vercel deployments.
+
+### Extra environment variables
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `ADMIN_EMAIL` | No | Email shown for the shared-password owner session |
+| `BLOB_PRIVATE_READ_WRITE_TOKEN` | No | Token for a private Blob store for paid PDFs; falls back to `BLOB_READ_WRITE_TOKEN` (with an unguessable path if the store rejects private blobs) |
+| `CRON_SECRET` | No | Protects `/api/cron/backup`; send `Authorization: Bearer <secret>` |
+
+Uploads on Vercel go **directly from the browser to Vercel Blob**
+(`/api/admin/uploads/blob`, short-lived signed token) so large PDFs are not
+restricted by the 4.5 MB serverless request limit. Locally files are stored in
+`.data/` and `public/uploads/` (both git-ignored).

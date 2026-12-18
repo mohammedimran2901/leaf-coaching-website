@@ -8,6 +8,7 @@ node_modules
 *.tsbuildinfo
 .DS_Store
 
-# Local Tea Stories storage (development fallback)
+# Local content storage (development fallback)
 .data/
 public/uploads/tea-stories/
+public/uploads/library/

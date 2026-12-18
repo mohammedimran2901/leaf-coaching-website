@@ -9,6 +9,7 @@ const navLinks = [
   { name: 'About', href: '/about' },
   { name: 'Services', href: '/services' },
   { name: 'Tea Stories', href: '/tea-stories' },
+  { name: 'Library', href: '/library' },
   { name: 'Books', href: '/books' },
   { name: 'Pay & book', href: '/pay' },
   { name: 'Contact', href: '/contact' },

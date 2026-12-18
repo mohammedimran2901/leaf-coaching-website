@@ -100,7 +100,15 @@ async function optimiseImage(file: File): Promise<File> {
   }
 }
 
-export default function TeaStoryEditor({ story }: { story?: TeaStory }) {
+export default function TeaStoryEditor({
+  story,
+  canPublish = true,
+  draftPreviewUrl,
+}: {
+  story?: TeaStory
+  canPublish?: boolean
+  draftPreviewUrl?: string
+}) {
   const router = useRouter()
   const inputRef = useRef<HTMLInputElement>(null)
   const previewUrlRef = useRef<string | null>(null)
@@ -113,7 +121,9 @@ export default function TeaStoryEditor({ story }: { story?: TeaStory }) {
   const [publishedAt, setPublishedAt] = useState(
     story?.publishedAt ?? todayAsDateInput(),
   )
-  const [published, setPublished] = useState(story?.published ?? true)
+  const [published, setPublished] = useState(
+    canPublish ? (story?.published ?? true) : false,
+  )
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState(story?.imageUrl ?? '')
   const [error, setError] = useState('')
@@ -445,25 +455,43 @@ export default function TeaStoryEditor({ story }: { story?: TeaStory }) {
               Choose whether this story is visible on the public site.
             </p>
 
-            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-forest/15 bg-forest/[0.04] p-3.5">
-              <input
-                type="checkbox"
-                checked={published}
-                onChange={(event) => setPublished(event.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[#2f4a3c]"
-              />
-              <span>
-                <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
-                  {published && <Check className="h-3.5 w-3.5 text-forest" />}
-                  {published ? 'Published' : 'Save as a draft'}
+            {canPublish ? (
+              <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-forest/15 bg-forest/[0.04] p-3.5">
+                <input
+                  type="checkbox"
+                  checked={published}
+                  onChange={(event) => setPublished(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#2f4a3c]"
+                />
+                <span>
+                  <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
+                    {published && <Check className="h-3.5 w-3.5 text-forest" />}
+                    {published ? 'Published' : 'Save as a draft'}
+                  </span>
+                  <span className="mt-1 block text-[11px] leading-relaxed text-ink-muted">
+                    {published
+                      ? 'This story will appear on /tea-stories as soon as you save.'
+                      : 'Only signed-in staff can see a draft.'}
+                  </span>
                 </span>
-                <span className="mt-1 block text-[11px] leading-relaxed text-ink-muted">
-                  {published
-                    ? 'This story will appear on /tea-stories as soon as you save.'
-                    : 'Only signed-in staff can see a draft.'}
-                </span>
-              </span>
-            </label>
+              </label>
+            ) : (
+              <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-950">
+                Your account saves drafts. A publisher will review and publish this
+                story.
+              </p>
+            )}
+
+            {draftPreviewUrl && (
+              <a
+                href={draftPreviewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-forest/25 px-4 py-2.5 text-xs font-medium text-forest transition hover:bg-forest/5"
+              >
+                Preview draft
+              </a>
+            )}
 
             <div className="mt-4">
               <label

@@ -1,0 +1,263 @@
+import { NextResponse } from 'next/server'
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+const errorResponse = {
+  description: 'Request failed',
+  content: {
+    'application/json': {
+      schema: { $ref: '#/components/schemas/Error' },
+    },
+  },
+}
+
+const ok = (description: string) => ({
+  description,
+  content: { 'application/json': { schema: { type: 'object' } } },
+})
+
+const pathId = {
+  name: 'id',
+  in: 'path',
+  required: true,
+  schema: { type: 'string' },
+}
+
+const publishBody = {
+  content: {
+    'application/json': {
+      schema: {
+        type: 'object',
+        properties: { published: { type: 'boolean', default: true } },
+      },
+    },
+  },
+}
+
+const components = {
+  securitySchemes: {
+    bearerAuth: { type: 'http', scheme: 'bearer' },
+  },
+  schemas: {
+    Error: {
+      type: 'object',
+      properties: { error: { type: 'string' } },
+      required: ['error'],
+    },
+    TeaStoryDraft: {
+      type: 'object',
+      required: ['title', 'body'],
+      properties: {
+        title: { type: 'string', description: '2–140 characters' },
+        body: {
+          type: 'string',
+          description:
+            'Story text. Supports a small Markdown subset: blank lines for paragraphs, ## headings, > quotes, - lists, **bold**, *italic*.',
+        },
+        excerpt: { type: 'string', description: 'Optional short introduction (max 240 chars)' },
+        slug: { type: 'string', description: 'Optional web address; generated from the title' },
+        publishedAt: { type: 'string', description: 'Date YYYY-MM-DD' },
+        status: { type: 'string', enum: ['draft', 'published'], default: 'draft' },
+        imageUrl: {
+          type: 'string',
+          description: 'Optional https image URL to use as the cover (imported and stored by the site)',
+        },
+      },
+    },
+    ResourceDraft: {
+      type: 'object',
+      required: ['title', 'description'],
+      properties: {
+        title: { type: 'string', description: '2–140 characters' },
+        description: { type: 'string', description: 'Long description (Markdown subset supported)' },
+        summary: { type: 'string', description: 'Optional short summary (max 320 chars)' },
+        subtitle: { type: 'string' },
+        slug: { type: 'string' },
+        kind: {
+          type: 'string',
+          enum: ['booklet', 'workbook', 'ebook', 'pdf', 'audio', 'video', 'template', 'other'],
+        },
+        access: { type: 'string', enum: ['free', 'paid'], default: 'free' },
+        price: { type: 'number', description: 'Required when access is paid (GBP)' },
+        compareAtPrice: { type: 'number' },
+        saleLabel: { type: 'string' },
+        badge: { type: 'string' },
+        meta: { type: 'string', description: 'e.g. "Digital PDF · 30 pages · instant download"' },
+        tags: { type: 'array', items: { type: 'string' } },
+        collectionIds: { type: 'array', items: { type: 'string' } },
+        featured: { type: 'boolean' },
+        coverImageUrl: { type: 'string', description: 'Optional https image URL for the cover' },
+        externalUrl: { type: 'string', description: 'Optional external link (e.g. video) instead of a PDF' },
+        status: { type: 'string', enum: ['draft', 'published'], default: 'draft' },
+        publishedAt: { type: 'string' },
+      },
+    },
+    CollectionDraft: {
+      type: 'object',
+      required: ['title'],
+      properties: {
+        title: { type: 'string' },
+        description: { type: 'string' },
+        slug: { type: 'string' },
+        order: { type: 'number' },
+        coverImageUrl: { type: 'string' },
+      },
+    },
+  },
+}
+
+const spec = {
+  openapi: '3.0.3',
+  info: {
+    title: 'Leaf Coaching Content API',
+    version: '1.0.0',
+    description:
+      'Create and manage Tea Stories (blog posts), Library resources (booklets, workbooks, free downloads) and Library collections. Drafts are private until published. Upload PDFs and cover images in the staff room at /admin/library.',
+  },
+  servers: [{ url: 'https://www.leafcoaching.com' }],
+  security: [{ bearerAuth: [] }],
+  components,
+  paths: {
+    '/api/v1/me': {
+      get: {
+        summary: 'Check the token and its permissions',
+        responses: { 200: ok('Token details'), 401: errorResponse },
+      },
+    },
+    '/api/v1/stories': {
+      get: {
+        summary: 'List Tea Stories',
+        parameters: [
+          {
+            name: 'status',
+            in: 'query',
+            schema: { type: 'string', enum: ['draft', 'published'] },
+          },
+        ],
+        responses: { 200: ok('Stories'), 401: errorResponse },
+      },
+      post: {
+        summary: 'Create a Tea Story (draft by default)',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/TeaStoryDraft' } },
+          },
+        },
+        responses: { 201: ok('Story created'), 400: errorResponse, 403: errorResponse },
+      },
+    },
+    '/api/v1/stories/{id}': {
+      get: {
+        summary: 'Read one Tea Story',
+        parameters: [pathId],
+        responses: { 200: ok('Story'), 404: errorResponse },
+      },
+      patch: {
+        summary: 'Update a Tea Story (drafts with content:write; live stories need content:publish)',
+        parameters: [pathId],
+        requestBody: {
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/TeaStoryDraft' } },
+          },
+        },
+        responses: { 200: ok('Story updated'), 403: errorResponse, 404: errorResponse },
+      },
+    },
+    '/api/v1/stories/{id}/publish': {
+      post: {
+        summary: 'Publish or unpublish a Tea Story (needs content:publish)',
+        parameters: [pathId],
+        requestBody: publishBody,
+        responses: { 200: ok('Story status changed'), 400: errorResponse, 403: errorResponse },
+      },
+    },
+    '/api/v1/resources': {
+      get: {
+        summary: 'List Library resources',
+        parameters: [
+          {
+            name: 'status',
+            in: 'query',
+            schema: { type: 'string', enum: ['draft', 'published'] },
+          },
+        ],
+        responses: { 200: ok('Resources'), 401: errorResponse },
+      },
+      post: {
+        summary: 'Create a Library resource draft',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/ResourceDraft' } },
+          },
+        },
+        responses: { 201: ok('Resource created'), 400: errorResponse, 403: errorResponse },
+      },
+    },
+    '/api/v1/resources/{id}': {
+      get: {
+        summary: 'Read one Library resource',
+        parameters: [pathId],
+        responses: { 200: ok('Resource'), 404: errorResponse },
+      },
+      patch: {
+        summary: 'Update a Library resource',
+        parameters: [pathId],
+        requestBody: {
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/ResourceDraft' } },
+          },
+        },
+        responses: { 200: ok('Resource updated'), 403: errorResponse, 404: errorResponse },
+      },
+    },
+    '/api/v1/resources/{id}/publish': {
+      post: {
+        summary: 'Publish or unpublish a Library resource (needs content:publish)',
+        parameters: [pathId],
+        requestBody: publishBody,
+        responses: { 200: ok('Resource status changed'), 400: errorResponse, 403: errorResponse },
+      },
+    },
+    '/api/v1/collections': {
+      get: {
+        summary: 'List Library collections',
+        responses: { 200: ok('Collections'), 401: errorResponse },
+      },
+      post: {
+        summary: 'Create a Library collection',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/CollectionDraft' } },
+          },
+        },
+        responses: { 201: ok('Collection created'), 400: errorResponse },
+      },
+    },
+    '/api/v1/collections/{id}': {
+      get: {
+        summary: 'Read one Library collection',
+        parameters: [pathId],
+        responses: { 200: ok('Collection'), 404: errorResponse },
+      },
+      patch: {
+        summary: 'Update a Library collection',
+        parameters: [pathId],
+        requestBody: {
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/CollectionDraft' } },
+          },
+        },
+        responses: { 200: ok('Collection updated'), 404: errorResponse },
+      },
+    },
+  },
+}
+
+export async function GET() {
+  return NextResponse.json(spec)
+}
+

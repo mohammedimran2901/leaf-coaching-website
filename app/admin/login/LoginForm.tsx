@@ -6,6 +6,7 @@ import { Eye, EyeOff, Loader2, LockKeyhole } from 'lucide-react'
 
 export default function LoginForm() {
   const router = useRouter()
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [pending, setPending] = useState(false)
@@ -20,7 +21,7 @@ export default function LoginForm() {
       const response = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ email, password }),
       })
       const data = (await response.json().catch(() => ({}))) as { error?: string }
 
@@ -40,6 +41,19 @@ export default function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+      <label className="block">
+        <span className="mb-2 block text-sm font-medium text-ink">
+          Email <span className="font-normal text-ink-muted">(for personal accounts)</span>
+        </span>
+        <input
+          type="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          autoComplete="username"
+          className="h-12 w-full rounded-xl border border-ink/15 bg-white/70 px-4 text-[15px] text-ink outline-none transition focus:border-forest focus:ring-2 focus:ring-forest/15"
+          placeholder="Leave blank for the shared staff password"
+        />
+      </label>
       <label className="block">
         <span className="mb-2 block text-sm font-medium text-ink">Staff password</span>
         <span className="relative block">

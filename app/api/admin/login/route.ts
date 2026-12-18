@@ -7,6 +7,7 @@ import {
   isSameOriginRequest,
   passwordMatches,
 } from '@/lib/admin-auth'
+import { verifyAdminUser } from '@/lib/admin-users'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -42,21 +43,44 @@ export async function POST(request: Request) {
   }
 
   let password = ''
+  let email = ''
   try {
-    const body = (await request.json()) as { password?: unknown }
+    const body = (await request.json()) as { password?: unknown; email?: unknown }
     password = typeof body.password === 'string' ? body.password : ''
+    email = typeof body.email === 'string' ? body.email.trim() : ''
   } catch {
     return NextResponse.json({ error: 'Please enter the staff password.' }, { status: 400 })
   }
 
-  if (!passwordMatches(password)) {
+  let sessionUser:
+    | { id: string; name: string; email: string; role: 'owner' | 'publisher' | 'editor' }
+    | undefined
+
+  if (email) {
+    const user = await verifyAdminUser(email, password)
+    if (user) {
+      sessionUser = { id: user.id, name: user.name, email: user.email, role: user.role }
+    }
+  } else if (passwordMatches(password)) {
+    sessionUser = {
+      id: 'owner',
+      name: 'Owner',
+      email: process.env.ADMIN_EMAIL || '',
+      role: 'owner',
+    }
+  }
+
+  if (!sessionUser) {
     const current = record && record.resetAt > now ? record : { count: 0, resetAt: now + WINDOW_MS }
     attempts.set(key, { count: current.count + 1, resetAt: current.resetAt })
-    return NextResponse.json({ error: 'That password is not correct.' }, { status: 401 })
+    return NextResponse.json(
+      { error: email ? 'That email and password do not match.' : 'That password is not correct.' },
+      { status: 401 },
+    )
   }
 
   attempts.delete(key)
   const response = NextResponse.json({ ok: true })
-  response.cookies.set(ADMIN_COOKIE, createAdminSessionToken(), adminCookieOptions())
+  response.cookies.set(ADMIN_COOKIE, createAdminSessionToken(sessionUser), adminCookieOptions())
   return response
 }

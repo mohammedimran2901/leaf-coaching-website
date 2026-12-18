@@ -4,6 +4,9 @@ import { ArrowLeft, Lock, ShieldCheck } from 'lucide-react'
 import Checkout from '../components/Checkout'
 import Header from '../components/Header'
 import Footer from '../components/Footer'
+import { getCatalog } from '@/lib/catalog'
+
+export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'Pay & book | Leaf Coaching',
@@ -11,7 +14,7 @@ export const metadata: Metadata = {
     'Pay securely by PayPal or card for 1-2-1 coaching, coaching bundles, workshops, the Halal Dinner Club, and our digital books and workbooks, including Be Melting Snow, Beyond the Role and How to Make Peace with Your Parents.',
 }
 
-export default function PayPage({
+export default async function PayPage({
   searchParams,
 }: {
   searchParams: { product?: string | string[] }
@@ -19,6 +22,7 @@ export default function PayPage({
   const requested = Array.isArray(searchParams.product)
     ? searchParams.product[0]
     : searchParams.product
+  const catalogue = await getCatalog()
 
   return (
     <main className="pt-32 md:pt-40">
@@ -62,7 +66,10 @@ export default function PayPage({
       </section>
 
       <section className="container-site pb-24 md:pb-32">
-        <Checkout initialProductId={requested ?? 'single-session'} />
+        <Checkout
+          initialProductId={requested ?? 'single-session'}
+          catalogue={catalogue}
+        />
       </section>
 
       <Footer />

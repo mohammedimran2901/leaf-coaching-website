@@ -46,8 +46,8 @@ export default function AdminLoginPage() {
                 <em className="italic text-sand/75">tell the stories.</em>
               </h1>
               <p className="mt-5 max-w-sm text-sm leading-relaxed text-sand/65">
-                Sign in to write, publish and edit Tea Stories for the Leaf
-                Coaching website.
+                Sign in to write, publish and edit Tea Stories, Library resources
+                and collections for the Leaf Coaching website.
               </p>
             </div>
             <p className="flex items-center gap-2 text-xs text-sand/45">
@@ -63,13 +63,14 @@ export default function AdminLoginPage() {
               </Link>
             </div>
 
-            <p className="eyebrow">Tea Stories admin</p>
+            <p className="eyebrow">Staff room</p>
             <h2 className="mt-4 font-serif text-3xl leading-tight text-ink sm:text-4xl">
               Welcome back.
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-              This area is for Leaf staff. Enter the shared staff password to
-              manage the Tea Stories journal.
+              This area is for Leaf staff. Enter your email and personal password
+              (or the shared staff password) to manage Tea Stories, the Library
+              and integrations.
             </p>
 
             {configured ? (

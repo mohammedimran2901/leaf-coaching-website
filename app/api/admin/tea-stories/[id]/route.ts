@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { isAdminAuthenticated, isSameOriginRequest } from '@/lib/admin-auth'
+import { canPublish, requireAdmin } from '@/lib/admin-guard'
+import { recordAudit } from '@/lib/audit'
 import {
   deleteTeaStory,
   getTeaStoryById,
@@ -19,12 +20,9 @@ type RouteContext = {
 }
 
 export async function PUT(request: Request, { params }: RouteContext) {
-  if (!isSameOriginRequest(request)) {
-    return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 })
-  }
-  if (!isAdminAuthenticated()) {
-    return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 })
-  }
+  const guard = requireAdmin(request)
+  if (guard.error) return guard.error
+  const { session } = guard
 
   try {
     const existing = await getTeaStoryById(params.id)
@@ -33,11 +31,23 @@ export async function PUT(request: Request, { params }: RouteContext) {
     }
 
     const form = await request.formData()
-    const story = await updateTeaStory(
-      existing,
-      teaStoryInputFromFormData(form),
-      imageFromFormData(form),
-    )
+    const input = teaStoryInputFromFormData(form)
+    if (input.published && !canPublish(session)) {
+      return NextResponse.json(
+        { error: 'Editors can save drafts. Only a publisher can publish.' },
+        { status: 403 },
+      )
+    }
+
+    const story = await updateTeaStory(existing, input, imageFromFormData(form))
+    await recordAudit({
+      actor: session.name,
+      actorType: 'admin',
+      action: 'story.update',
+      targetType: 'story',
+      targetId: story.id,
+      summary: `Updated story “${story.title}” (${story.published ? 'published' : 'draft'})`,
+    })
     return NextResponse.json({ story })
   } catch (error) {
     const { message, status } = teaStoryApiError(error)
@@ -46,12 +56,9 @@ export async function PUT(request: Request, { params }: RouteContext) {
 }
 
 export async function DELETE(request: Request, { params }: RouteContext) {
-  if (!isSameOriginRequest(request)) {
-    return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 })
-  }
-  if (!isAdminAuthenticated()) {
-    return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 })
-  }
+  const guard = requireAdmin(request, { roles: ['owner', 'publisher'] })
+  if (guard.error) return guard.error
+  const { session } = guard
 
   try {
     const existing = await getTeaStoryById(params.id)
@@ -60,6 +67,14 @@ export async function DELETE(request: Request, { params }: RouteContext) {
     }
 
     await deleteTeaStory(existing)
+    await recordAudit({
+      actor: session.name,
+      actorType: 'admin',
+      action: 'story.delete',
+      targetType: 'story',
+      targetId: existing.id,
+      summary: `Deleted story “${existing.title}”`,
+    })
     return NextResponse.json({ ok: true })
   } catch (error) {
     const { message, status } = teaStoryApiError(error)

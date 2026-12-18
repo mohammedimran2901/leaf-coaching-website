@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server'
 import { readFile } from 'fs/promises'
 import path from 'path'
 import { verifyDownloadToken } from '@/lib/downloads'
-import { getProduct } from '@/lib/products'
+import { getCatalogProduct } from '@/lib/catalog'
+import { readStoredFile } from '@/lib/content-store'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -54,7 +55,7 @@ export async function GET(request: Request) {
     )
   }
 
-  const product = getProduct(payload.productId)
+  const product = await getCatalogProduct(payload.productId)
   if (!product?.download) {
     return errorPage(
       'This product is not available as a download. Please email us and we will help.',
@@ -62,7 +63,28 @@ export async function GET(request: Request) {
     )
   }
 
+  const filename = product.download.filename.replace(/["\\\r\n]/g, '')
+
   try {
+    if (product.download.storage === 'blob') {
+      const stored = await readStoredFile({
+        storage: 'blob',
+        pathname: product.download.file,
+        access: product.download.access ?? 'private',
+      })
+
+      return new NextResponse(stored.stream as ReadableStream<Uint8Array>, {
+        status: 200,
+        headers: {
+          'Content-Type': stored.contentType || 'application/pdf',
+          'Content-Disposition': `attachment; filename="${filename}"`,
+          'Content-Length': String(stored.size),
+          'Cache-Control': 'private, no-store, max-age=0',
+          'X-Robots-Tag': 'noindex, nofollow',
+        },
+      })
+    }
+
     const file = await readFile(
       path.join(process.cwd(), product.download.file)
     )
@@ -71,7 +93,7 @@ export async function GET(request: Request) {
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${product.download.filename}"`,
+        'Content-Disposition': `attachment; filename="${filename}"`,
         'Content-Length': String(file.byteLength),
         'Cache-Control': 'private, no-store, max-age=0',
         'X-Robots-Tag': 'noindex, nofollow',

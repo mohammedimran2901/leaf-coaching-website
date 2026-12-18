@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const checkout = validateCheckout(body)
+    const checkout = await validateCheckout(body)
     const reference = orderReference()
     const wantsRedirect =
       Boolean(body) &&

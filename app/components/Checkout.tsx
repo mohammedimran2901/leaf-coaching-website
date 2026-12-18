@@ -12,14 +12,7 @@ import {
   Mail,
   ShieldCheck,
 } from 'lucide-react'
-import {
-  PRODUCT_GROUPS,
-  PRODUCTS,
-  formatGBP,
-  getProduct,
-  isProductId,
-  productsInCategory,
-} from '@/lib/products'
+import { PRODUCT_GROUPS, formatGBP, type Product } from '@/lib/products'
 import PayPalButtons from './PayPalButtons'
 import WorkbookCover from './WorkbookCover'
 
@@ -47,14 +40,20 @@ const inputClasses =
 export default function Checkout({
   initialProductId,
   returnedOrderId,
+  catalogue,
 }: {
   initialProductId: string
   returnedOrderId?: string
+  catalogue: Product[]
 }) {
-  const [productId, setProductId] = useState(
-    getProduct(initialProductId)?.id ?? 'single-session'
+  const findProduct = useCallback(
+    (id: string) => catalogue.find((entry) => entry.id === id),
+    [catalogue]
   )
-  const product = getProduct(productId) ?? PRODUCTS[0]
+  const [productId, setProductId] = useState(
+    findProduct(initialProductId)?.id ?? 'single-session'
+  )
+  const product = findProduct(productId) ?? catalogue[0]
   const [step, setStep] = useState<'details' | 'pay'>('details')
   const [receipt, setReceipt] = useState<Receipt | null>(null)
   const [returnStatus, setReturnStatus] = useState<
@@ -149,7 +148,7 @@ export default function Checkout({
 
         if (
           typeof parsed.productId === 'string' &&
-          isProductId(parsed.productId)
+          catalogue.some((entry) => entry.id === parsed.productId)
         ) {
           savedProductId = parsed.productId
           setProductId(parsed.productId)
@@ -253,7 +252,7 @@ export default function Checkout({
     return () => {
       cancelled = true
     }
-  }, [returnedOrderId, productId])
+  }, [returnedOrderId, productId, catalogue])
 
   if (receipt) {
     const mailBody = [
@@ -451,7 +450,9 @@ export default function Checkout({
               <legend className="eyebrow mb-4">1. Choose what to pay for</legend>
               <div className="space-y-7">
                 {PRODUCT_GROUPS.map((group) => {
-                  const options = productsInCategory(group.id)
+                  const options = catalogue.filter(
+                    (entry) => entry.category === group.id
+                  )
                   if (options.length === 0) return null
                   return (
                     <div key={group.id}>
