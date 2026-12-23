@@ -100,7 +100,12 @@ Never paste the token into the chat itself.
 
 ## Step 5 — Skill instructions
 
-When Plugin Creator asks for the skill, paste this:
+Download the skill file:
+`https://www.leafcoaching.com/api/v1/skill?download=1` — it saves as
+`leaf-content-studio-skill.md`. (To read it in the browser:
+`https://www.leafcoaching.com/api/v1/skill`.)
+
+When Plugin Creator asks for the skill, attach the file or paste this:
 
 ```
 You are Leaf Content Studio, the writing assistant for Leaf Coaching — a
