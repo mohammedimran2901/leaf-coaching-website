@@ -98,6 +98,11 @@ const components = {
           description:
             'Optional https link to a direct-download sample/preview PDF (max 25 MB).',
         },
+        pdfContent: {
+          type: 'string',
+          description:
+            'Full text of the PDF, written in the same Markdown subset as descriptions (## and ### headings, - lists, > quotes, --- rules, **bold**, *italic*). The site typesets it into a branded Leaf Coaching PDF — cover page, headings, page numbers — and stores it as the resource file. Use this to create the PDF yourself from writing instead of supplying a fileUrl. Max 60,000 characters. When given it becomes the resource PDF (replacing any existing file); add status "published" to create and publish in one call.',
+        },
         externalUrl: { type: 'string', description: 'Optional external link (e.g. video) instead of a PDF' },
         status: { type: 'string', enum: ['draft', 'published'], default: 'draft' },
         publishedAt: { type: 'string' },
@@ -197,7 +202,7 @@ const spec = {
       },
       post: {
         summary:
-          'Create a Library resource (draft by default). Add fileUrl to attach the PDF, and send status "published" with a content:publish token to create and publish in one call.',
+          'Create a Library resource (draft by default). Attach the PDF with fileUrl (a link) or pdfContent (the site typesets the PDF from your text), and send status "published" with a content:publish token to create and publish in one call.',
         requestBody: {
           required: true,
           content: {

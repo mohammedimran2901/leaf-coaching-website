@@ -76,8 +76,11 @@ export async function POST(request: Request) {
         resource,
         previewUrl: previewUrlFor(request, 'resource', resource.id),
         publicUrl: resource.status === 'published' ? `/library/${resource.slug}` : null,
-        nextStep:
-          'Upload the PDF and cover image in the staff room (/admin/library) before publishing.',
+        nextStep: resource.file
+          ? resource.status === 'published'
+            ? 'The PDF is attached and the resource is live.'
+            : 'The PDF is attached. Check the preview, add a cover image in the staff room (/admin/library) if you want one, then publish.'
+          : 'Attach the PDF with fileUrl or pdfContent, or upload it in the staff room (/admin/library), before publishing.',
       },
       { status: 201 },
     )

@@ -27,14 +27,14 @@ to **Staff → Activity** with the token name as the actor.
 1. ChatGPT creates a **draft** (stories and resources default to `draft`).
 2. The response includes a signed `previewUrl` (valid 72 hours, `noindex`) that
    renders the draft on the live site.
-3. For a resource, pass the PDF as `fileUrl` (a direct-download https link — see
-   below) so the site downloads and stores it privately. If no link is given,
-   upload the PDF and cover image in **Staff → Library** (`/admin/library`) —
-   the resource editor shows the draft and its Preview link.
+3. For a resource, the PDF comes from one of three places: pass a link as
+   `fileUrl` (below), let the site write it from your text as `pdfContent`
+   (below), or upload the PDF and cover image in **Staff → Library**
+   (`/admin/library`) — the resource editor shows the draft and its Preview link.
 4. Publishing needs a token with `content:publish` (or a publisher/owner in the
    staff room). Stories cannot be published without a cover image; paid
-   resources cannot be published without a PDF. With `fileUrl` **and**
-   `content:publish`, a single `POST /api/v1/resources` with
+   resources cannot be published without a PDF. With `fileUrl` or `pdfContent`
+   **and** `content:publish`, a single `POST /api/v1/resources` with
    `"status": "published"` creates and publishes a complete product in one go.
 
 ## Endpoints
@@ -142,6 +142,39 @@ curl -X POST https://www.leafcoaching.com/api/v1/resources \
 - `previewFileUrl` does the same for the free sample PDF.
 - `PATCH /api/v1/resources/{id}` with `fileUrl` replaces the existing PDF;
   `removeFile: true` removes it.
+
+#### Writing the PDF yourself (`pdfContent`)
+
+If there is no PDF yet — you want ChatGPT to write the workbook and deliver a
+finished PDF — pass the **text** instead of a file. The site typesets it into a
+Leaf Coaching PDF (forest-green cover page with the title and subtitle, running
+header, page numbers) and stores it privately as the resource file:
+
+```bash
+curl -X POST https://www.leafcoaching.com/api/v1/resources \
+  -H "Authorization: Bearer $LEAF_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "A Little Booklet of Calm",
+    "subtitle": "Five gentle exercises for a hard week",
+    "description": "A short practice booklet with five gentle exercises.",
+    "kind": "booklet",
+    "access": "paid",
+    "price": 3.50,
+    "pdfContent": "## Before you begin\n\nThis booklet is yours to keep...\n\n## One: Notice your breath\n\n- Sit somewhere warm\n- Breathe in for four\n\n> You do not have to fix anything today.",
+    "status": "published"
+  }'
+```
+
+- Uses the same Markdown subset as descriptions: blank lines for paragraphs,
+  `##` / `###` headings, `-` lists, `> ` quotes, `---` rules, `**bold**`,
+  `*italic*`. Single newlines inside a paragraph become line breaks.
+- The PDF's cover uses the resource **title** and **subtitle**.
+- Minimum 40 characters, maximum 60,000 characters (about 120 pages max —
+  split longer works into two resources).
+- `PATCH` with `pdfContent` re-typesets and replaces the PDF.
+- Precedence when several are sent: an uploaded file (staff room) wins, then
+  `fileUrl`, then `pdfContent`.
 
 ### Collections
 

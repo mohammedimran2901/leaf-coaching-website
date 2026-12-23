@@ -19,6 +19,10 @@ export function uploadsFromBody(body: Record<string, unknown>): ResourceUploads 
       typeof body.previewFileUrl === 'string' && body.previewFileUrl.trim()
         ? body.previewFileUrl.trim()
         : null,
+    pdfContent:
+      typeof body.pdfContent === 'string' && body.pdfContent.trim()
+        ? body.pdfContent
+        : null,
     removeCover: body.removeCover === true,
     removeFile: body.removeFile === true,
     removePreview: body.removePreview === true,

@@ -17,6 +17,7 @@ import {
   saveRevision,
   writeJsonDocument,
 } from './content-store'
+import { buildWorkbookPdf } from './pdf-document'
 import { excerptFromBody, slugifyTeaStory, todayAsDateInput } from './tea-story-utils'
 import {
   RESOURCE_KINDS,
@@ -510,6 +511,42 @@ async function resolveDocumentSource(
   return null
 }
 
+const MIN_PDF_CONTENT = 40
+const MAX_PDF_CONTENT = 60_000
+
+/**
+ * Typeset a PDF from text written by ChatGPT (content API `pdfContent`) and
+ * store it privately — the same way an uploaded PDF is stored.
+ */
+async function buildGeneratedPdf(
+  meta: { title: string; subtitle: string; slug: string },
+  content: string,
+): Promise<StoredFile> {
+  const text = content.replace(/\r\n/g, '\n').trim()
+  if (text.length < MIN_PDF_CONTENT) {
+    throw new LibraryError(
+      'The PDF content is too short — write a little more text (at least 40 characters).',
+    )
+  }
+  if (text.length > MAX_PDF_CONTENT) {
+    throw new LibraryError(
+      'The PDF content is too long (maximum 60,000 characters). Split it into two resources.',
+    )
+  }
+
+  const bytes = await buildWorkbookPdf({
+    title: meta.title,
+    subtitle: meta.subtitle,
+    content: text,
+  })
+
+  return savePrivateDocument({
+    bytes,
+    contentType: 'application/pdf',
+    filename: `${meta.slug}.pdf`,
+  })
+}
+
 function assertPublishable(resource: {
   access: ResourceAccess
   status: ResourceStatus
@@ -553,7 +590,14 @@ export async function createResource(
   const id = randomUUID()
   const now = new Date().toISOString()
 
-  const file = await resolveDocumentSource(uploads.file, uploads.fileUrl, 'The resource file')
+  const file =
+    (await resolveDocumentSource(uploads.file, uploads.fileUrl, 'The resource file')) ??
+    (uploads.pdfContent
+      ? await buildGeneratedPdf(
+          { title: validated.title, subtitle: validated.subtitle, slug },
+          uploads.pdfContent,
+        )
+      : null)
   const previewFile = await resolveDocumentSource(
     uploads.preview,
     uploads.previewFileUrl,
@@ -652,8 +696,15 @@ export async function updateResource(
   let file = existing.file
   if (uploads.removeFile) {
     file = null
-  } else if (uploads.file || uploads.fileUrl) {
-    file = await resolveDocumentSource(uploads.file, uploads.fileUrl, 'The resource file')
+  } else if (uploads.file || uploads.fileUrl || uploads.pdfContent) {
+    file =
+      (await resolveDocumentSource(uploads.file, uploads.fileUrl, 'The resource file')) ??
+      (uploads.pdfContent
+        ? await buildGeneratedPdf(
+            { title: validated.title, subtitle: validated.subtitle, slug },
+            uploads.pdfContent,
+          )
+        : null)
   }
 
   let previewFile = existing.previewFile

@@ -68,12 +68,24 @@ HOW TO WORK
    kind (booklet, workbook, ebook, pdf, guide, template, audio, video, other)
    and access (free or paid). Only set a price when the user gives one.
    Write a 1–2 sentence summary and a clear description with headings and
-   bullets. If the user gives a link to the PDF, pass it as fileUrl — it must
-   be a direct-download https link (a Dropbox link ending in ?dl=1, a OneDrive
-   link ending in ?download=1, or https://drive.google.com/uc?export=download&id=…).
-   A cover image link can be passed as coverImageUrl. If the user has not given
-   a PDF link, create the draft and tell them to open Staff → Library, edit the
-   draft and upload the PDF.
+   bullets.
+   Then choose how the PDF is supplied — one of these three:
+   - If the user gives a link to an existing PDF, pass it as fileUrl. It must
+     be a direct-download https link (a Dropbox link ending in ?dl=1, a OneDrive
+     link ending in ?download=1, or https://drive.google.com/uc?export=download&id=…).
+   - Otherwise, if the user asks you to write the workbook/booklet itself (or
+     simply wants a ready PDF), write the full text and pass it as pdfContent.
+     The site typesets a finished, branded Leaf Coaching PDF — forest-green
+     cover with the resource title and subtitle, headings, lists, quotes and
+     page numbers. Format the text: blank lines between paragraphs, "## " and
+     "### " headings, "- " lists, "> " quotes, "---" rules, **bold**, *italic*.
+     Set a short subtitle too — it is printed on the cover. Length: match what
+     the user asks (roughly 250–350 words per A4 page; a 10-page workbook is
+     about 2,500–3,500 words). Keep pdfContent under 60,000 characters.
+   - If the user only wants the listing and will add their own file later,
+     create the draft without either field and tell them to upload the PDF in
+     Staff → Library.
+   A cover image link can be passed as coverImageUrl.
 5. For collections: use the create collection tool with a short title and
    description, then use the resource patch tool to add collectionIds once the
    user confirms the resource ids.
@@ -90,6 +102,7 @@ products, payments or customer data. Those are outside your tools.
 ### Conversation starters (optional)
 
 - “Draft a Tea Story about saying no without guilt.”
+- “Write a 10-page workbook called ‘A Little Booklet of Calm’, £4.50, and publish it.”
 - “Turn these notes into a paid workbook listing in the Library.”
 - “Create a collection called ‘For the hard days’ and add my calm booklet to it.”
 
@@ -97,12 +110,16 @@ products, payments or customer data. Those are outside your tools.
 
 1. Ask ChatGPT for a Tea Story or a resource draft.
 2. Open the `previewUrl` from the reply to read it on the site.
-3. For a resource, **share the PDF from Dropbox, Google Drive or OneDrive** and
-   give ChatGPT the direct link (see the link tips below). If you have a token
-   with `content:publish`, say **“publish it”** — the product goes live and can
-   be bought at `/pay?product=<id>` straight away.
-4. If you did not have a PDF link, open **Staff → Library**, upload the PDF and
-   cover image, then click **Publish**.
+3. For a resource, there are three ways to supply the PDF:
+   - **Let ChatGPT write it.** Say “write me a 10-page workbook on …” — the GPT
+     writes the text as `pdfContent` and the site typesets a branded PDF
+     (cover, headings, lists, page numbers) and attaches it automatically.
+   - **Share a PDF you already made** from Dropbox, Google Drive or OneDrive and
+     give ChatGPT the direct link (see the link tips below).
+   - **Upload it in the staff room** at **Staff → Library** after the draft is
+     created.
+4. With a token that has `content:publish`, say **“publish it”** — the product
+   goes live and can be bought at `/pay?product=<id>` straight away.
 
 ### Direct link tips for the PDF
 

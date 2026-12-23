@@ -130,6 +130,8 @@ export interface ResourceUploads {
   fileUrl?: string | null
   /** Public https link to a sample/preview PDF that the server downloads. */
   previewFileUrl?: string | null
+  /** Plain text the server typesets into the PDF (content API, Markdown subset). */
+  pdfContent?: string | null
   removeCover?: boolean
   removeFile?: boolean
   removePreview?: boolean
