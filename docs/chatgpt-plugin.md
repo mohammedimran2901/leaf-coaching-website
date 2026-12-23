@@ -47,8 +47,9 @@ sees the admin password, payment data or code.
 
 ## Step 3 — Ask Plugin Creator to build the plugin
 
-Attach the API docs: open `https://www.leafcoaching.com/api/v1/openapi.json`,
-save it as `leaf-content-api.json`, and attach that file to the chat. Then paste:
+Attach the API docs: download
+`https://www.leafcoaching.com/api/v1/openapi.json?download=1` (it saves as
+`leaf-content-api.json`), then attach that file to the chat. Then paste:
 
 ```
 Create a plugin called "Leaf Content Studio" with an MCP server hosted on

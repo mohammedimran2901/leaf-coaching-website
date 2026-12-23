@@ -273,7 +273,21 @@ const spec = {
   },
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const url = new URL(request.url)
+
+  // ?download=1 returns the same document as a named file attachment, which is
+  // handy for attaching to a ChatGPT Plugin Creator conversation.
+  if (url.searchParams.has('download')) {
+    return new NextResponse(JSON.stringify(spec, null, 2), {
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'content-disposition': 'attachment; filename="leaf-content-api.json"',
+        'cache-control': 'no-store',
+      },
+    })
+  }
+
   return NextResponse.json(spec)
 }
 
