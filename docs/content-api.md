@@ -80,7 +80,8 @@ curl -X POST https://www.leafcoaching.com/api/v1/stories \
 `body` supports the site's safe Markdown subset: blank lines for paragraphs,
 `##` / `###` headings, `>` quotes, `-` lists, `**bold**`, `*italic*` and `---`.
 `imageUrl` is optional for drafts (and required before publishing); the server
-downloads it, checks it is a JPG/PNG/WebP/AVIF under 8 MB, and stores it.
+downloads it, checks it is a JPG/PNG/WebP/AVIF under 8 MB, and stores it. (A URL
+returned by `POST /api/v1/media/upload` is already stored and is used as-is.)
 
 ### Library resources (booklets, workbooks, free downloads)
 
@@ -181,6 +182,92 @@ curl -X POST https://www.leafcoaching.com/api/v1/resources \
 - `PATCH` with `pdfContent` re-typesets and replaces the PDF.
 - Precedence when several are sent: an uploaded file (staff room) wins, then
   `fileUrl`, then `pdfContent`.
+
+### Media uploads (images)
+
+```http
+POST /api/v1/media/upload
+```
+
+Upload an image from ChatGPT or your own device and get back a **permanent
+https URL** to use as a cover — no downloading and re-uploading in the staff
+room.
+
+- Accepted types: **PNG, JPEG or WebP** — checked from the file's bytes, not the
+  declared type.
+- Maximum size: **3 MB** per image (kept under Vercel's request limit).
+- Auth: any token with `content:write`.
+- Stored in the same public image storage the staff room uses (`library/images/…`
+  in Vercel Blob, or `public/uploads/library/images/` locally).
+- Publishing is unchanged: this endpoint publishes nothing. Attach the URL to a
+  draft, then publish explicitly with a `content:publish` token.
+
+Three ways to send the image — use whichever is easiest:
+
+**1. Multipart file upload**
+
+```bash
+curl -X POST https://www.leafcoaching.com/api/v1/media/upload \
+  -H "Authorization: Bearer $LEAF_TOKEN" \
+  -F "file=@cover.png"
+```
+
+**2. JSON with base64** (a full `dataUrl` such as
+`data:image/png;base64,…` works too)
+
+```bash
+curl -X POST https://www.leafcoaching.com/api/v1/media/upload \
+  -H "Authorization: Bearer $LEAF_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d "{\"dataUrl\":\"data:image/png;base64,$(base64 -w0 cover.png)\",\"filename\":\"cover.png\"}"
+```
+
+**3. Raw image body**
+
+```bash
+curl -X POST https://www.leafcoaching.com/api/v1/media/upload \
+  -H "Authorization: Bearer $LEAF_TOKEN" \
+  -H "Content-Type: image/png" \
+  --data-binary @cover.png
+```
+
+The 201 response looks like:
+
+```json
+{
+  "url": "https://….public.blob.vercel-storage.com/library/images/6b0f….png",
+  "contentType": "image/png",
+  "size": 48211,
+  "filename": "cover.png",
+  "usage": {
+    "teaStory": { "field": "imageUrl", "value": "https://…" },
+    "libraryResource": { "field": "coverImageUrl", "value": "https://…" }
+  }
+}
+```
+
+Then attach the URL to the draft:
+
+```bash
+# Tea Story draft with the uploaded cover
+curl -X PATCH https://www.leafcoaching.com/api/v1/stories/$STORY_ID \
+  -H "Authorization: Bearer $LEAF_TOKEN" -H "Content-Type: application/json" \
+  -d '{"imageUrl":"https://….public.blob.vercel-storage.com/library/images/6b0f….png"}'
+
+# Library resource draft with the uploaded cover
+curl -X PATCH https://www.leafcoaching.com/api/v1/resources/$RESOURCE_ID \
+  -H "Authorization: Bearer $LEAF_TOKEN" -H "Content-Type: application/json" \
+  -d '{"coverImageUrl":"https://….public.blob.vercel-storage.com/library/images/6b0f….png"}'
+```
+
+Because the URL is already in Leaf's own image storage, `imageUrl` and
+`coverImageUrl` adopt it directly (no second download); other https image links
+still work and are imported as before. Replacing a cover or deleting a story
+does not remove an uploaded image that is still used by another resource or
+story.
+
+Errors: `400` bad base64 or a missing `file` field, `401` missing token, `403`
+token lacks `content:write`, `413` image over 3 MB, `415` not a PNG/JPEG/WebP.
 
 ### Collections
 

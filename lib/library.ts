@@ -10,6 +10,7 @@ import {
   ensureContentStorage,
   fetchDocumentFromUrl,
   fetchImageFromUrl,
+  isOwnStoredImageUrl,
   readJsonDocuments,
   resolveUploadedFile,
   savePrivateDocument,
@@ -18,6 +19,7 @@ import {
   writeJsonDocument,
 } from './content-store'
 import { buildWorkbookPdf } from './pdf-document'
+import { getAllTeaStories } from './tea-stories'
 import { excerptFromBody, slugifyTeaStory, todayAsDateInput } from './tea-story-utils'
 import {
   RESOURCE_KINDS,
@@ -455,6 +457,48 @@ async function deleteCoverBySrc(src: string | undefined): Promise<void> {
   if (locator) await deleteStoredFile(locator)
 }
 
+/** True when another resource, collection or Tea Story still uses this image. */
+async function coverInUseElsewhere(
+  src: string,
+  ignore: { resourceId?: string; collectionId?: string },
+): Promise<boolean> {
+  try {
+    const [resources, collections, stories] = await Promise.all([
+      getAllResources({ includeDeleted: true }),
+      getAllCollections(),
+      getAllTeaStories(),
+    ])
+    if (
+      resources.some(
+        (resource) => resource.id !== ignore.resourceId && resource.coverImage?.src === src,
+      )
+    ) {
+      return true
+    }
+    if (
+      collections.some(
+        (collection) => collection.id !== ignore.collectionId && collection.coverImage?.src === src,
+      )
+    ) {
+      return true
+    }
+    return stories.some((story) => story.imageUrl === src)
+  } catch {
+    // If the check fails, err on the side of keeping the image.
+    return true
+  }
+}
+
+/** Remove a cover that is no longer referenced anywhere (e.g. an adopted upload). */
+async function deleteCoverIfUnused(
+  src: string | undefined,
+  ignore: { resourceId?: string; collectionId?: string },
+): Promise<void> {
+  if (!src) return
+  if (await coverInUseElsewhere(src, ignore)) return
+  await deleteCoverBySrc(src)
+}
+
 async function resolveCoverUpload(
   uploads: ResourceUploads,
   alt: string,
@@ -462,7 +506,13 @@ async function resolveCoverUpload(
   if (uploads.removeCover) return null
 
   if (typeof uploads.coverImageUrl === 'string' && uploads.coverImageUrl.trim()) {
-    const downloaded = await fetchImageFromUrl(uploads.coverImageUrl.trim())
+    const url = uploads.coverImageUrl.trim()
+    // An image returned by /api/v1/media/upload is already in our own storage —
+    // use it as-is instead of downloading and storing a second copy.
+    if (isOwnStoredImageUrl(url)) {
+      return { src: url, alt }
+    }
+    const downloaded = await fetchImageFromUrl(url)
     const saved = await savePublicImage(downloaded)
     if (!saved.url) throw new LibraryError('The cover image could not be saved.')
     return { src: saved.url, alt }
@@ -761,7 +811,7 @@ export async function updateResource(
 
   // Tidy up replaced media only after the new record has saved successfully.
   if (existing.coverImage && existing.coverImage.src !== updated.coverImage?.src) {
-    await deleteCoverBySrc(existing.coverImage.src)
+    await deleteCoverIfUnused(existing.coverImage.src, { resourceId: updated.id })
   }
   if (existing.file && existing.file.pathname !== updated.file?.pathname) {
     await deleteStoredFile(existing.file)
@@ -878,7 +928,7 @@ export async function updateCollection(
   await saveRevision('collections', updated.id, updated)
 
   if (existing.coverImage && existing.coverImage.src !== updated.coverImage?.src) {
-    await deleteCoverBySrc(existing.coverImage.src)
+    await deleteCoverIfUnused(existing.coverImage.src, { collectionId: updated.id })
   }
 
   return updated
@@ -887,7 +937,7 @@ export async function updateCollection(
 export async function deleteCollection(collection: LibraryCollection): Promise<void> {
   ensureContentStorage()
   await deleteJsonDocument(COLLECTION_PREFIX, LOCAL_COLLECTIONS_DIR, collection.id)
-  await deleteCoverBySrc(collection.coverImage?.src)
+  await deleteCoverIfUnused(collection.coverImage?.src, {})
 
   const resources = await getAllResources({ includeDeleted: true })
   const affected = resources.filter((resource) =>

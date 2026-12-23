@@ -269,6 +269,33 @@ function localAbsolute(pathname: string): string {
   return resolved
 }
 
+/**
+ * True when a URL points at an image stored by this site (a public Vercel Blob
+ * image under `library/images/`, or a local development upload). Content
+ * endpoints use this to attach an image returned by /api/v1/media/upload
+ * directly, without downloading and storing a second copy.
+ */
+export function isOwnStoredImageUrl(url: string): boolean {
+  const value = url.trim()
+  if (!value) return false
+  if (value.startsWith(LOCAL_IMAGE_URL)) return true
+  try {
+    const parsed = new URL(value)
+    if (parsed.hostname.endsWith('.public.blob.vercel-storage.com')) {
+      return parsed.pathname.startsWith(`/${IMAGE_PREFIX}`)
+    }
+    if (
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') &&
+      parsed.pathname.startsWith(LOCAL_IMAGE_URL)
+    ) {
+      return true
+    }
+  } catch {
+    // Not an absolute URL; the relative check above already handled it.
+  }
+  return false
+}
+
 export function imageUrlFromLocalPath(pathname: string): string | null {
   const normalised = pathname.replace(/\\/g, '/').replace(/^\.?\//, '')
   if (normalised.startsWith('public/uploads/')) {

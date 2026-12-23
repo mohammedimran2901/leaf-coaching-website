@@ -69,8 +69,10 @@ write and publish:
 Expose one tool per API operation: check the token (GET /me), list/create/
 read/update Library resources, publish/unpublish a resource, list/create/
 read/update collections, list/create/read/update Tea Stories, publish/
-unpublish a story. Keep the tool descriptions faithful to the OpenAPI
-summaries. Calls that create or change content are write tools.
+unpublish a story, and upload an image (POST /api/v1/media/upload, which
+accepts base64 or a data URL and returns a url for imageUrl/coverImageUrl).
+Keep the tool descriptions faithful to the OpenAPI summaries. Calls that
+create or change content are write tools.
 
 Connection: call https://www.leafcoaching.com/api/v1 with a Bearer token
 read from a Site environment secret named LEAF_API_TOKEN. Do not put the
@@ -154,11 +156,17 @@ HOW TO WORK
      create the draft without either field and tell them to upload the PDF in
      Staff → Library.
    A cover image link can be passed as coverImageUrl.
-5. For collections: create with a short title and description, then add
+5. Images: when a story or resource needs a cover and the user wants you to
+   create one, generate the image, upload it with the media upload tool
+   (POST /api/v1/media/upload — send the image as base64 or a data URL), and
+   pass the returned url as imageUrl for a Tea Story or coverImageUrl for a
+   Library resource. PNG, JPEG or WebP only, 3 MB maximum — if the image is
+   too big, make a smaller one. Never invent an image URL.
+6. For collections: create with a short title and description, then add
    collectionIds to the resource once the user confirms the resource ids.
-6. Every create/update response contains a previewUrl. Always include it so the
+7. Every create/update response contains a previewUrl. Always include it so the
    user can check the draft on the site.
-7. If a tool returns an error (for example a missing cover image or a token
+8. If a tool returns an error (for example a missing cover image or a token
    without publish permission), explain it in plain language and offer the
    next step. Do not retry blindly.
 

@@ -298,6 +298,10 @@ each create/update.
 - Resources: `GET/POST /api/v1/resources`, `GET/PATCH /api/v1/resources/{id}`,
   `POST /api/v1/resources/{id}/publish`
 - Collections: `GET/POST /api/v1/collections`, `GET/PATCH /api/v1/collections/{id}`
+- Media: `POST /api/v1/media/upload` — upload a PNG/JPEG/WebP (max 3 MB) as
+  multipart, base64 or a data URL and get a permanent URL for `imageUrl`
+  (Tea Stories) or `coverImageUrl` (Library resources)
+- Skill download: `/api/v1/skill` (add `?download=1` to save the file)
 
 Full reference: [docs/content-api.md](docs/content-api.md).
 

@@ -8,7 +8,7 @@ import {
   requireApiToken,
   textField,
 } from '@/lib/api-v1'
-import { fetchImageFromUrl } from '@/lib/content-store'
+import { fetchImageFromUrl, isOwnStoredImageUrl } from '@/lib/content-store'
 import {
   getTeaStoryById,
   updateTeaStory,
@@ -81,8 +81,13 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     let image = null
     const imageUrl = textField(body, 'imageUrl')
     if (imageUrl) {
-      const fetched = await fetchImageFromUrl(imageUrl)
-      image = imageUploadFromBytes(fetched.bytes, fetched.contentType)
+      if (isOwnStoredImageUrl(imageUrl)) {
+        // Already stored by /api/v1/media/upload — adopt the URL as-is.
+        image = { storedUrl: imageUrl.trim() }
+      } else {
+        const fetched = await fetchImageFromUrl(imageUrl)
+        image = imageUploadFromBytes(fetched.bytes, fetched.contentType)
+      }
     }
 
     const story = await updateTeaStory(existing, input, image)

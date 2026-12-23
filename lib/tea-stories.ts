@@ -18,6 +18,23 @@ export interface ImageUpload {
   arrayBuffer(): Promise<ArrayBuffer>
 }
 
+/**
+ * A story image is either an upload to store, or a URL that is already in our
+ * own image storage (returned by /api/v1/media/upload) which we adopt as-is.
+ */
+export type TeaStoryImageSource = ImageUpload | { storedUrl: string }
+
+function isStoredImage(source: TeaStoryImageSource): source is { storedUrl: string } {
+  return 'storedUrl' in source
+}
+
+/** Images saved by saveTeaStoryImage are named `${storyId}-${timestamp}.${ext}`. */
+function storyOwnsImage(storyId: string, imageUrl: string): boolean {
+  if (!imageUrl) return false
+  const base = imageUrl.split('?')[0]!.split('/').pop() ?? ''
+  return base.startsWith(`${storyId}-`)
+}
+
 export interface TeaStory {
   id: string
   slug: string
@@ -270,7 +287,7 @@ export async function saveTeaStory(story: TeaStory): Promise<TeaStory> {
 
 export async function createTeaStory(
   input: TeaStoryInput,
-  image?: ImageUpload | null,
+  image?: TeaStoryImageSource | null,
 ): Promise<TeaStory> {
   ensureStorageWritable()
 
@@ -282,7 +299,11 @@ export async function createTeaStory(
   const id = randomUUID()
   const slug = uniqueTeaStorySlug(validated.slug, stories)
   const now = new Date().toISOString()
-  const imageUrl = image ? await saveTeaStoryImage(image, id) : ''
+  const imageUrl = image
+    ? isStoredImage(image)
+      ? image.storedUrl
+      : await saveTeaStoryImage(image, id)
+    : ''
 
   const story: TeaStory = {
     id,
@@ -302,7 +323,7 @@ export async function createTeaStory(
     await saveRevision('tea-stories', saved.id, saved)
     return saved
   } catch (error) {
-    await deleteTeaStoryImage(imageUrl)
+    if (image && !isStoredImage(image)) await deleteTeaStoryImage(imageUrl)
     throw error
   }
 }
@@ -310,7 +331,7 @@ export async function createTeaStory(
 export async function updateTeaStory(
   existing: TeaStory,
   input: TeaStoryInput,
-  image?: ImageUpload | null,
+  image?: TeaStoryImageSource | null,
 ): Promise<TeaStory> {
   ensureStorageWritable()
 
@@ -320,7 +341,9 @@ export async function updateTeaStory(
   let imageUrl = existing.imageUrl
 
   if (image) {
-    imageUrl = await saveTeaStoryImage(image, existing.id)
+    imageUrl = isStoredImage(image)
+      ? image.storedUrl
+      : await saveTeaStoryImage(image, existing.id)
   }
 
   if (validated.published && !imageUrl) {
@@ -342,12 +365,15 @@ export async function updateTeaStory(
   try {
     const saved = await saveTeaStory(updated)
     await saveRevision('tea-stories', saved.id, saved)
-    if (image && existing.imageUrl !== imageUrl) {
-      await deleteTeaStoryImage(existing.imageUrl)
+    if (image && existing.imageUrl && existing.imageUrl !== imageUrl) {
+      // Only delete images this story owns; an adopted upload may be shared.
+      if (storyOwnsImage(existing.id, existing.imageUrl)) {
+        await deleteTeaStoryImage(existing.imageUrl)
+      }
     }
     return saved
   } catch (error) {
-    if (image) await deleteTeaStoryImage(imageUrl)
+    if (image && !isStoredImage(image)) await deleteTeaStoryImage(imageUrl)
     throw error
   }
 }
@@ -361,7 +387,9 @@ export async function deleteTeaStory(story: TeaStory): Promise<void> {
     await fs.rm(path.join(LOCAL_POSTS_DIR, `${story.id}.json`), { force: true })
   }
 
-  await deleteTeaStoryImage(story.imageUrl)
+  if (storyOwnsImage(story.id, story.imageUrl)) {
+    await deleteTeaStoryImage(story.imageUrl)
+  }
 }
 
 

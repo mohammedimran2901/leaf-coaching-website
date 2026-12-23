@@ -119,6 +119,43 @@ const components = {
         coverImageUrl: { type: 'string' },
       },
     },
+    MediaUpload: {
+      type: 'object',
+      description:
+        'JSON form of an image upload: send either "dataUrl" or "base64". (You can also send multipart/form-data with a "file" field, or a raw image/* request body.)',
+      properties: {
+        dataUrl: {
+          type: 'string',
+          description: 'Base64 image data URL, e.g. "data:image/png;base64,iVBORw0KGgo…"',
+        },
+        base64: { type: 'string', description: 'Raw base64 image bytes (PNG, JPEG or WebP)' },
+        contentType: {
+          type: 'string',
+          enum: ['image/png', 'image/jpeg', 'image/webp'],
+          description: 'Optional hint; the server checks the real file bytes',
+        },
+        filename: { type: 'string', description: 'Optional filename to remember for the image' },
+      },
+    },
+    MediaUploadResult: {
+      type: 'object',
+      required: ['url'],
+      properties: {
+        url: {
+          type: 'string',
+          description:
+            'Permanent https URL for the stored image. Pass it as imageUrl (Tea Story) or coverImageUrl (Library resource).',
+        },
+        contentType: { type: 'string', enum: ['image/png', 'image/jpeg', 'image/webp'] },
+        size: { type: 'number', description: 'Image size in bytes' },
+        filename: { type: 'string' },
+        usage: {
+          type: 'object',
+          description:
+            'Ready-made field names: teaStory.imageUrl and libraryResource.coverImageUrl',
+        },
+      },
+    },
   },
 }
 
@@ -128,7 +165,7 @@ const spec = {
     title: 'Leaf Coaching Content API',
     version: '1.0.0',
     description:
-      'Create and manage Tea Stories (blog posts), Library resources (booklets, workbooks, free downloads) and Library collections. Drafts are private until published. Upload PDFs and cover images in the staff room at /admin/library.',
+      'Create and manage Tea Stories (blog posts), Library resources (booklets, workbooks, free downloads) and Library collections. Drafts are private until published. Upload images (PNG, JPEG, WebP; up to 3 MB) with POST /api/v1/media/upload and pass the returned URL as imageUrl or coverImageUrl. PDFs can come from a link (fileUrl) or text (pdfContent); larger files can be uploaded in the staff room at /admin/library.',
   },
   servers: [{ url: 'https://www.leafcoaching.com' }],
   security: [{ bearerAuth: [] }],
@@ -268,6 +305,51 @@ const spec = {
           },
         },
         responses: { 200: ok('Collection updated'), 404: errorResponse },
+      },
+    },
+    '/api/v1/media/upload': {
+      post: {
+        summary:
+          'Upload an image (PNG, JPEG or WebP, max 3 MB) and get a permanent https URL to use as a Tea Story imageUrl or Library resource coverImageUrl',
+        description:
+          'Accepts multipart/form-data with the image in a "file" field, a JSON body with "dataUrl" or "base64", or a raw image/* request body. The file type is checked from the image bytes (not the declared type). Returns { url, contentType, size, filename }. Pass url to imageUrl when creating or updating a Tea Story, or to coverImageUrl when creating or updating a Library resource. Nothing is published by this endpoint — content stays a draft until it is published (needs content:publish).',
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                required: ['file'],
+                properties: {
+                  file: {
+                    type: 'string',
+                    format: 'binary',
+                    description: 'PNG, JPEG or WebP image (max 3 MB)',
+                  },
+                },
+              },
+            },
+            'application/json': { schema: { $ref: '#/components/schemas/MediaUpload' } },
+            'image/png': { schema: { type: 'string', format: 'binary' } },
+            'image/jpeg': { schema: { type: 'string', format: 'binary' } },
+            'image/webp': { schema: { type: 'string', format: 'binary' } },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Image stored',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/MediaUploadResult' },
+              },
+            },
+          },
+          400: errorResponse,
+          401: errorResponse,
+          403: errorResponse,
+          413: errorResponse,
+          415: errorResponse,
+        },
       },
     },
   },
