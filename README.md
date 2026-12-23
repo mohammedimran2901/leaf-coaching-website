@@ -299,8 +299,13 @@ each create/update.
   `POST /api/v1/resources/{id}/publish`
 - Collections: `GET/POST /api/v1/collections`, `GET/PATCH /api/v1/collections/{id}`
 
-Full reference: [docs/content-api.md](docs/content-api.md). ChatGPT setup
-(Custom GPT Action with step-by-step instructions): [docs/chatgpt-custom-gpt.md](docs/chatgpt-custom-gpt.md).
+Full reference: [docs/content-api.md](docs/content-api.md).
+
+**Note (December 2026):** OpenAI retired Custom GPTs on 11 December 2026;
+OpenAI's replacement is **Plugins** (a skill plus an MCP "app", built with
+Plugin Creator and hosted on ChatGPT Sites). Setup instructions:
+[docs/chatgpt-plugin.md](docs/chatgpt-plugin.md). The Content API itself is
+unchanged — the plugin's app calls the same `/api/v1` endpoints.
 
 ### Backups, revisions and audit
 

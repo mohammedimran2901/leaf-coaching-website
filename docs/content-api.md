@@ -4,6 +4,12 @@ The site exposes a small, secure JSON API so ChatGPT (or any other tool) can
 draft Tea Stories and Library resources without touching code or your admin
 password.
 
+> **ChatGPT note (December 2026):** Custom GPT "Actions" were retired with
+> Custom GPTs on 11 December 2026. ChatGPT now reaches this API through a
+> **plugin** (a skill + an MCP server/app, usually built with Plugin Creator
+> and hosted on ChatGPT Sites) — see [chatgpt-plugin.md](chatgpt-plugin.md).
+> The endpoints and tokens below are unchanged.
+
 - Base URL: `https://www.leafcoaching.com`
 - OpenAPI schema: `https://www.leafcoaching.com/api/v1/openapi.json`
 - Auth: `Authorization: Bearer leaf_...` (create tokens in **Staff → API tokens**;
