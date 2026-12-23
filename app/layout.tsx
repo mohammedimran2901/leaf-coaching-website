@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Fraunces, Manrope } from 'next/font/google'
+import { Analytics } from '@vercel/analytics/next'
 import BackToTop from './components/BackToTop'
 import './globals.css'
 
@@ -46,6 +47,7 @@ export default function RootLayout({
       <body>
         {children}
         <BackToTop />
+        <Analytics />
         <script
           src="https://www.magpieanswers.com/widget.js"
           data-magpie-key="pk_live_03170573d03040b1105d59e6926920b8b93d"
