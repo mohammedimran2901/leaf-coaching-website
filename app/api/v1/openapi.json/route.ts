@@ -88,6 +88,16 @@ const components = {
         collectionIds: { type: 'array', items: { type: 'string' } },
         featured: { type: 'boolean' },
         coverImageUrl: { type: 'string', description: 'Optional https image URL for the cover' },
+        fileUrl: {
+          type: 'string',
+          description:
+            'Optional https link to a direct-download PDF (e.g. Dropbox ?dl=1, or https://drive.google.com/uc?export=download&id=…). The site downloads it and stores it privately (max 25 MB), so a paid resource can be published without uploading in the staff room.',
+        },
+        previewFileUrl: {
+          type: 'string',
+          description:
+            'Optional https link to a direct-download sample/preview PDF (max 25 MB).',
+        },
         externalUrl: { type: 'string', description: 'Optional external link (e.g. video) instead of a PDF' },
         status: { type: 'string', enum: ['draft', 'published'], default: 'draft' },
         publishedAt: { type: 'string' },
@@ -186,7 +196,8 @@ const spec = {
         responses: { 200: ok('Resources'), 401: errorResponse },
       },
       post: {
-        summary: 'Create a Library resource draft',
+        summary:
+          'Create a Library resource (draft by default). Add fileUrl to attach the PDF, and send status "published" with a content:publish token to create and publish in one call.',
         requestBody: {
           required: true,
           content: {

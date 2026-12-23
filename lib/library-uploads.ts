@@ -13,6 +13,12 @@ export function uploadsFromBody(body: Record<string, unknown>): ResourceUploads 
       typeof body.coverImageUrl === 'string' && body.coverImageUrl.trim()
         ? body.coverImageUrl.trim()
         : null,
+    fileUrl:
+      typeof body.fileUrl === 'string' && body.fileUrl.trim() ? body.fileUrl.trim() : null,
+    previewFileUrl:
+      typeof body.previewFileUrl === 'string' && body.previewFileUrl.trim()
+        ? body.previewFileUrl.trim()
+        : null,
     removeCover: body.removeCover === true,
     removeFile: body.removeFile === true,
     removePreview: body.removePreview === true,

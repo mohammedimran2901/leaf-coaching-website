@@ -126,6 +126,10 @@ export interface ResourceUploads {
   file?: unknown
   preview?: unknown
   coverImageUrl?: string | null
+  /** Public https link to a PDF that the server downloads (content API). */
+  fileUrl?: string | null
+  /** Public https link to a sample/preview PDF that the server downloads. */
+  previewFileUrl?: string | null
   removeCover?: boolean
   removeFile?: boolean
   removePreview?: boolean

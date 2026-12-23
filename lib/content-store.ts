@@ -639,6 +639,157 @@ export async function fetchImageFromUrl(url: string): Promise<{
   }
 }
 
+/* -------------------------------------------------------------------------- */
+/* Remote PDF import (used by the content API)                                */
+/* -------------------------------------------------------------------------- */
+
+/** Smaller than the 60 MB browser-upload limit so downloads stay quick. */
+export const MAX_URL_DOCUMENT_BYTES = 25 * 1024 * 1024
+
+const MAX_REDIRECTS = 5
+
+function hasPdfSignature(bytes: Uint8Array): boolean {
+  // A few PDFs start with a BOM or whitespace, so scan the first 1 KB.
+  const limit = Math.min(bytes.byteLength, 1024) - 4
+  for (let i = 0; i < limit; i += 1) {
+    if (
+      bytes[i] === 0x25 && // %
+      bytes[i + 1] === 0x50 && // P
+      bytes[i + 2] === 0x44 && // D
+      bytes[i + 3] === 0x46 && // F
+      bytes[i + 4] === 0x2d // -
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Download a PDF from a public HTTPS link (e.g. ChatGPT / Google Drive /
+ * Dropbox) so the content API can attach a file without an admin upload.
+ * Redirects are followed manually so every hop is checked against private
+ * hostnames before we connect.
+ */
+export async function fetchDocumentFromUrl(url: string): Promise<{
+  bytes: Uint8Array
+  contentType: string
+  filename: string
+}> {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    throw new ContentStoreError('That PDF URL is not valid.', 400)
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new ContentStoreError('PDF URLs must start with https://.', 400)
+  }
+  if (isPrivateHostname(parsed.hostname)) {
+    throw new ContentStoreError('That PDF URL is not allowed.', 400)
+  }
+
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 25_000)
+
+  try {
+    let current = parsed
+    let response: Response | null = null
+
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+      if (current.protocol !== 'https:') {
+        throw new ContentStoreError('PDF URLs must start with https://.', 400)
+      }
+      if (isPrivateHostname(current.hostname)) {
+        throw new ContentStoreError('That PDF URL is not allowed.', 400)
+      }
+
+      const next = await fetch(current.toString(), {
+        redirect: 'manual',
+        signal: controller.signal,
+        cache: 'no-store',
+      })
+
+      if (next.status >= 300 && next.status < 400) {
+        const location = next.headers.get('location')
+        if (!location) break
+        try {
+          current = new URL(location, current)
+        } catch {
+          throw new ContentStoreError('That PDF link redirects somewhere invalid.', 400)
+        }
+        continue
+      }
+
+      response = next
+      break
+    }
+
+    if (!response) {
+      throw new ContentStoreError('That PDF link redirects too many times.', 400)
+    }
+
+    if (!response.ok) {
+      throw new ContentStoreError(
+        `We could not download that PDF (HTTP ${response.status}). Check the link is public and try again.`,
+        400,
+      )
+    }
+
+    const declaredType = (response.headers.get('content-type') || '')
+      .split(';')[0]!
+      .trim()
+      .toLowerCase()
+
+    if (declaredType === 'text/html' || declaredType === 'application/xhtml+xml') {
+      throw new ContentStoreError(
+        'That link opened a web page rather than the PDF. Use a direct-download link — a Dropbox link ending in ?dl=1, or a Google Drive link beginning https://drive.google.com/uc?export=download&id=…',
+        415,
+      )
+    }
+
+    const declared = Number(response.headers.get('content-length') || '0')
+    if (declared && declared > MAX_URL_DOCUMENT_BYTES) {
+      throw new ContentStoreError(
+        'That PDF is larger than 25 MB. Please upload it in the staff room instead.',
+        413,
+      )
+    }
+
+    const buffer = await response.arrayBuffer()
+    if (buffer.byteLength > MAX_URL_DOCUMENT_BYTES) {
+      throw new ContentStoreError(
+        'That PDF is larger than 25 MB. Please upload it in the staff room instead.',
+        413,
+      )
+    }
+
+    const bytes = new Uint8Array(buffer)
+    if (!hasPdfSignature(bytes)) {
+      throw new ContentStoreError('That link did not return a PDF file.', 415)
+    }
+
+    const rawName = parsed.pathname.split('/').filter(Boolean).pop() || ''
+    let filename = 'document.pdf'
+    try {
+      const decoded = decodeURIComponent(rawName)
+      if (decoded.toLowerCase().endsWith('.pdf')) filename = decoded
+    } catch {
+      // keep the fallback filename
+    }
+
+    return { bytes, contentType: 'application/pdf', filename }
+  } catch (error) {
+    if (error instanceof ContentStoreError) throw error
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new ContentStoreError('That PDF took too long to download. Please try again.', 400)
+    }
+    throw new ContentStoreError('We could not download that PDF. Check the link and try again.', 400)
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
 
 
 

@@ -68,9 +68,12 @@ HOW TO WORK
    kind (booklet, workbook, ebook, pdf, guide, template, audio, video, other)
    and access (free or paid). Only set a price when the user gives one.
    Write a 1–2 sentence summary and a clear description with headings and
-   bullets. You cannot upload the PDF — after creating the draft, tell the user
-   to open Staff → Library, edit the draft, upload the PDF and cover image,
-   then preview and publish.
+   bullets. If the user gives a link to the PDF, pass it as fileUrl — it must
+   be a direct-download https link (a Dropbox link ending in ?dl=1, a OneDrive
+   link ending in ?download=1, or https://drive.google.com/uc?export=download&id=…).
+   A cover image link can be passed as coverImageUrl. If the user has not given
+   a PDF link, create the draft and tell them to open Staff → Library, edit the
+   draft and upload the PDF.
 5. For collections: use the create collection tool with a short title and
    description, then use the resource patch tool to add collectionIds once the
    user confirms the resource ids.
@@ -94,9 +97,30 @@ products, payments or customer data. Those are outside your tools.
 
 1. Ask ChatGPT for a Tea Story or a resource draft.
 2. Open the `previewUrl` from the reply to read it on the site.
-3. For a resource, open **Staff → Library**, upload the PDF and cover image.
-4. Click **Publish** (a publisher/owner account, or a token with
-   `content:publish`).
+3. For a resource, **share the PDF from Dropbox, Google Drive or OneDrive** and
+   give ChatGPT the direct link (see the link tips below). If you have a token
+   with `content:publish`, say **“publish it”** — the product goes live and can
+   be bought at `/pay?product=<id>` straight away.
+4. If you did not have a PDF link, open **Staff → Library**, upload the PDF and
+   cover image, then click **Publish**.
+
+### Direct link tips for the PDF
+
+- **Dropbox:** share the file, copy the link and change the end from `?dl=0` to
+  `?dl=1`.
+- **Google Drive:** share as "Anyone with the link", then use
+  `https://drive.google.com/uc?export=download&id=<FILE_ID>` (the `<FILE_ID>` is
+  the long id in the normal sharing link).
+- **OneDrive:** share the file, then change the end of the link to `?download=1`.
+- The PDF must be 25 MB or less. If a link opens a web page instead of the PDF,
+  ChatGPT will get a plain-language error — use a direct-download link instead.
+
+### First-time setup reminders
+
+- The token needs `content:read` + `content:write`, plus `content:publish` if
+  you want ChatGPT to publish without a final click in the staff room.
+- After this feature ships, re-import the OpenAPI URL in the GPT
+  (Actions → Edit → re-import) so `fileUrl` is available to it.
 
 ## Notes and alternatives
 

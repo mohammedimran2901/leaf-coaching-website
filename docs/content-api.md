@@ -27,11 +27,15 @@ to **Staff → Activity** with the token name as the actor.
 1. ChatGPT creates a **draft** (stories and resources default to `draft`).
 2. The response includes a signed `previewUrl` (valid 72 hours, `noindex`) that
    renders the draft on the live site.
-3. For a resource, upload the PDF and cover image in **Staff → Library**
-   (`/admin/library`) — the resource editor shows the draft and its Preview link.
+3. For a resource, pass the PDF as `fileUrl` (a direct-download https link — see
+   below) so the site downloads and stores it privately. If no link is given,
+   upload the PDF and cover image in **Staff → Library** (`/admin/library`) —
+   the resource editor shows the draft and its Preview link.
 4. Publishing needs a token with `content:publish` (or a publisher/owner in the
    staff room). Stories cannot be published without a cover image; paid
-   resources cannot be published without a PDF.
+   resources cannot be published without a PDF. With `fileUrl` **and**
+   `content:publish`, a single `POST /api/v1/resources` with
+   `"status": "published"` creates and publishes a complete product in one go.
 
 ## Endpoints
 
@@ -104,9 +108,40 @@ curl -X POST https://www.leafcoaching.com/api/v1/resources \
 - `access`: `free | paid` (`price` is required in GBP when paid)
 - `coverImageUrl` is optional; `externalUrl` can be used instead of a PDF for
   video/audio links.
+- `fileUrl` (and optional `previewFileUrl`) attaches a PDF from a public link —
+  the server downloads it, checks it is a PDF and stores it privately.
 - `PATCH` accepts any of the same fields, plus `collectionIds`.
-- The PDF itself is uploaded in `/admin/library` (the API deliberately does not
-  accept binary files).
+- Binary uploads are still done in `/admin/library`; `fileUrl` is for links.
+
+#### Attaching the PDF from a link (`fileUrl`)
+
+```bash
+curl -X POST https://www.leafcoaching.com/api/v1/resources \
+  -H "Authorization: Bearer $LEAF_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "A Little Booklet of Calm",
+    "description": "Five gentle exercises for a hard week.",
+    "kind": "booklet",
+    "access": "paid",
+    "price": 3.50,
+    "fileUrl": "https://example.com/calm-booklet.pdf",
+    "status": "published"
+  }'
+```
+
+- The link must be **https** and must return the PDF itself, not a web page.
+  Direct-download links that work:
+  - Dropbox: share link ending in `?dl=1` (change `?dl=0` to `?dl=1`)
+  - Google Drive: `https://drive.google.com/uc?export=download&id=<FILE_ID>`
+  - OneDrive: share link ending in `?download=1`
+  - Any of your own hosting (e.g. `https://www.leafcoaching.com/downloads/...`)
+- Maximum 25 MB (larger files must be uploaded in `/admin/library`).
+- If the link opens an HTML page (e.g. a normal Drive preview link), the API
+  returns a 415 with a plain-language message; a non-PDF body also returns 415.
+- `previewFileUrl` does the same for the free sample PDF.
+- `PATCH /api/v1/resources/{id}` with `fileUrl` replaces the existing PDF;
+  `removeFile: true` removes it.
 
 ### Collections
 

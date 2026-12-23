@@ -8,9 +8,11 @@ import {
   deleteJsonDocument,
   deleteStoredFile,
   ensureContentStorage,
+  fetchDocumentFromUrl,
   fetchImageFromUrl,
   readJsonDocuments,
   resolveUploadedFile,
+  savePrivateDocument,
   savePublicImage,
   saveRevision,
   writeJsonDocument,
@@ -488,6 +490,26 @@ async function resolveDocumentUpload(
   return saved
 }
 
+/**
+ * A document can arrive as a pre-uploaded file reference (staff room) or as a
+ * public https link that we download (content API). A direct upload always
+ * wins when both are present.
+ */
+async function resolveDocumentSource(
+  upload: unknown,
+  url: string | null | undefined,
+  label: string,
+): Promise<StoredFile | null> {
+  if (upload) return resolveDocumentUpload(upload, label)
+  if (typeof url === 'string' && url.trim()) {
+    const downloaded = await fetchDocumentFromUrl(url.trim())
+    const saved = await savePrivateDocument(downloaded)
+    if (!saved) throw new LibraryError(`${label} could not be saved. Please try again.`)
+    return saved
+  }
+  return null
+}
+
 function assertPublishable(resource: {
   access: ResourceAccess
   status: ResourceStatus
@@ -531,8 +553,12 @@ export async function createResource(
   const id = randomUUID()
   const now = new Date().toISOString()
 
-  const file = await resolveDocumentUpload(uploads.file, 'The resource file')
-  const previewFile = await resolveDocumentUpload(uploads.preview, 'The preview file')
+  const file = await resolveDocumentSource(uploads.file, uploads.fileUrl, 'The resource file')
+  const previewFile = await resolveDocumentSource(
+    uploads.preview,
+    uploads.previewFileUrl,
+    'The preview file',
+  )
   const coverImage = await resolveCoverUpload(uploads, validated.coverAlt)
 
   assertPublishable({
@@ -626,15 +652,19 @@ export async function updateResource(
   let file = existing.file
   if (uploads.removeFile) {
     file = null
-  } else if (uploads.file) {
-    file = await resolveDocumentUpload(uploads.file, 'The resource file')
+  } else if (uploads.file || uploads.fileUrl) {
+    file = await resolveDocumentSource(uploads.file, uploads.fileUrl, 'The resource file')
   }
 
   let previewFile = existing.previewFile
   if (uploads.removePreview) {
     previewFile = null
-  } else if (uploads.preview) {
-    previewFile = await resolveDocumentUpload(uploads.preview, 'The preview file')
+  } else if (uploads.preview || uploads.previewFileUrl) {
+    previewFile = await resolveDocumentSource(
+      uploads.preview,
+      uploads.previewFileUrl,
+      'The preview file',
+    )
   }
 
   assertPublishable({

@@ -11,6 +11,8 @@ import { uploadsFromBody } from '@/lib/library-uploads'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+// Downloading a PDF from a link (fileUrl) can take longer than the default.
+export const maxDuration = 30
 
 export async function GET(request: Request) {
   const guard = await requireApiToken(request, 'content:read')
